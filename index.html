@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Survival Quest: Zombie Forest</title>
+    <style>
+        body { background: #1a1a1a; display: flex; flex-direction: column; align-items: center; color: white; font-family: 'Courier New', monospace; }
+        canvas { background: #1b2e1b; border: 8px solid #444; box-shadow: 0 0 30px rgba(255,0,0,0.2); }
+        #dialogue-box { 
+            width: 450px; background: #edeff2; color: #333; 
+            padding: 15px; margin-top: 10px; border-radius: 5px; border: 4px solid #f1c40f;
+            display: none; text-align: center; position: absolute; top: 100px;
+        }
+        .btn-choice { background: #34495e; color: white; border: none; padding: 8px 15px; cursor: pointer; margin: 5px; }
+        .stats { margin-top: 10px; font-size: 1.2rem; display: flex; gap: 30px;}
+        .hp-bar { color: #ff4757; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h1>ZOMBIE FOREST QUEST</h1>
+    <div id="dialogue-box">
+        <div id="question-text"></div>
+        <div id="choices-container"></div>
+    </div>
+
+    <canvas id="ctx" width="400" height="400"></canvas>
+
+    <div class="stats">
+        <div class="hp-bar">HP: <span id="hp">100</span>%</div>
+        <div>Inventory: <span id="items" style="color: #f1c40f;">Empty</span></div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("ctx");
+        const ctx = canvas.getContext("2d");
+        const TILE_SIZE = 40;
+
+        let player = { x: 1, y: 1, hp: 100 };
+        let merchant = { x: 1, y: 8 };
+        let hasKey = false;
+        let qIndex = 0;
+
+        // Zombie Array
+        let zombies = [
+            { x: 5, y: 5 },
+            { x: 8, y: 3 },
+            { x: 3, y: 7 }
+        ];
+
+        const riddles = [
+            { q: "What has keys but can't open locks?", options: ["Piano", "Keyboard"], answer: "Keyboard" },
+            { q: "What gets wetter as it dries?", options: ["Sponge", "Towel"], answer: "Towel" }
+        ];
+
+        const map = [
+            [1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,1,0,0,0,0,1],
+            [1,0,1,0,0,0,1,1,0,1],
+            [1,0,1,1,1,0,0,1,0,1],
+            [1,0,0,0,1,1,0,0,0,1],
+            [1,0,1,0,0,0,0,1,0,1],
+            [1,0,1,1,1,1,0,1,0,1],
+            [1,0,0,0,0,0,0,0,0,1],
+            [1,0,0,0,1,1,1,1,0,1],
+            [1,1,1,1,1,1,1,1,1,1]
+        ];
+
+        function draw() {
+            ctx.clearRect(0,0, canvas.width, canvas.height);
+            // Draw Map
+            for(let y=0; y<10; y++) {
+                for(let x=0; x<10; x++) {
+                    if(map[y][x] === 1) { ctx.fillStyle = "#0a1a0a"; ctx.fillRect(x*TILE_SIZE, y*TILE_SIZE, TILE_SIZE, TILE_SIZE); }
+                }
+            }
+            // Draw Merchant
+            ctx.fillText("🧙‍♂️", merchant.x*TILE_SIZE+5, merchant.y*TILE_SIZE+30);
+            // Draw Gate
+            ctx.fillText("🔒", 8*TILE_SIZE+5, 8*TILE_SIZE+30);
+            // Draw Zombies
+            zombies.forEach(z => {
+                ctx.fillText("🧟", z.x*TILE_SIZE+5, z.y*TILE_SIZE+30);
+            });
+            // Draw Player
+            ctx.fillStyle = player.hp > 30 ? "#47ff7e" : "#ff4747";
+            ctx.beginPath(); ctx.arc(player.x*TILE_SIZE+20, player.y*TILE_SIZE+20, 14, 0, Math.PI*2); ctx.fill();
+        }
+
+        // Move Zombies every 800ms
+        setInterval(() => {
+            zombies.forEach(z => {
+                let directions = [{x:0, y:1}, {x:0, y:-1}, {x:1, y:0}, {x:-1, y:0}];
+                let dir = directions[Math.floor(Math.random() * directions.length)];
+                let nx = z.x + dir.x;
+                let ny = z.y + dir.y;
+
+                // Zombies can't walk through walls or touch the Merchant
+                if(map[ny][nx] !== 1 && !(nx === merchant.x && ny === merchant.y)) {
+                    z.x = nx;
+                    z.y = ny;
+                }
+
+                // Check for bite!
+                if(z.x === player.x && z.y === player.y) {
+                    player.hp -= 20;
+                    document.getElementById("hp").innerText = player.hp;
+                    if(player.hp <= 0) { alert("The zombies got you!"); location.reload(); }
+                }
+            });
+            draw();
+        }, 800);
+
+        function showDialogue() {
+            const box = document.getElementById("dialogue-box");
+            box.style.display = "block";
+            document.getElementById("question-text").innerText = riddles[qIndex].q;
+            const container = document.getElementById("choices-container");
+            container.innerHTML = "";
+            riddles[qIndex].options.forEach(opt => {
+                const btn = document.createElement("button");
+                btn.className = "btn-choice";
+                btn.innerText = opt;
+                btn.onclick = () => {
+                    if(opt === riddles[qIndex].answer) {
+                        qIndex++;
+                        if(qIndex >= riddles.length) {
+                            hasKey = true;
+                            document.getElementById("items").innerText = "Golden Key";
+                            box.style.display = "none";
+                        } else { showDialogue(); }
+                    }
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        window.addEventListener("keydown", e => {
+            let nx = player.x, ny = player.y;
+            if(e.key === "ArrowUp") ny--; else if(e.key === "ArrowDown") ny++;
+            else if(e.key === "ArrowLeft") nx--; else if(e.key === "ArrowRight") nx++;
+
+            if(map[ny][nx] !== 1) { player.x = nx; player.y = ny; }
+            if(player.x === merchant.x && player.y === merchant.y && !hasKey) showDialogue();
+            else document.getElementById("dialogue-box").style.display = "none";
+
+            if(player.x === 8 && player.y === 8 && hasKey) { alert("Victory!"); location.reload(); }
+            draw();
+        });
+
+        ctx.font = "24px Arial";
+        draw();
+    </script>
+</body>
+</html>
